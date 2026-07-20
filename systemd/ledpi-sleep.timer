@@ -1,0 +1,10 @@
+[Unit]
+Description=Sleep LEDPI every night
+
+[Timer]
+OnCalendar=*-*-* 23:00:00
+Persistent=true
+Unit=ledpi-sleep.service
+
+[Install]
+WantedBy=timers.target

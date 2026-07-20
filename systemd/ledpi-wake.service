@@ -1,0 +1,6 @@
+[Unit]
+Description=Wake LEDPI display
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ledpi-wake

@@ -1,0 +1,10 @@
+#!/bin/bash
+set -e
+
+systemctl stop ledpi-blanker.service
+pkill -f ledpi_blanker.py 2>/dev/null || true
+sleep 2
+
+systemctl start ledpi-queue.service
+sleep 2
+systemctl start ledpi-display.service

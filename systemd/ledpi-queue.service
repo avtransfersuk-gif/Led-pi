@@ -1,0 +1,15 @@
+[Unit]
+Description=LEDPI Automatic Video Converter and Queue
+After=network.target
+
+[Service]
+UMask=0002
+Type=simple
+User=howard
+WorkingDirectory=/home/howard/ledpi
+ExecStart=/usr/bin/python3 /home/howard/ledpi/ledpi_queue.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

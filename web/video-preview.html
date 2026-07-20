@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LEDPI Video Preview</title>
+<style>
+body {
+    margin: 0;
+    background: #111;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+canvas {
+    width: min(96vw, 1280px);
+    height: auto;
+    margin-top: 20px;
+    background: black;
+    border: 8px solid #333;
+    image-rendering: pixelated;
+}
+video {
+    display: none;
+}
+</style>
+</head>
+<body>
+<h1>LEDPI Video Preview</h1>
+<p>128 × 32 pixel simulation</p>
+
+<video id="video" autoplay loop muted playsinline>
+    <source src="media/cassette_2-led.mp4" type="video/mp4">
+</video>
+
+<canvas id="screen" width="128" height="32"></canvas>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+
+ctx.imageSmoothingEnabled = false;
+
+function draw() {
+    if (video.readyState >= 2) {
+        ctx.drawImage(video, 0, 0, 128, 32);
+    }
+    requestAnimationFrame(draw);
+}
+
+video.addEventListener("loadeddata", () => {
+    video.play();
+    draw();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEDPI Control Centre</title>
+
+<style>
+:root {
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #0b0d12;
+    color: #f5f5f5;
+    font-family: Arial, sans-serif;
+}
+
+main {
+    width: min(1100px, 100%);
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+.subtitle {
+    color: #9ba3b5;
+    margin-top: 5px;
+}
+
+.address {
+    color: #65e5ff;
+    text-align: right;
+}
+
+.panel {
+    background: #151922;
+    border: 1px solid #2b3140;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.preview-wrap {
+    overflow: hidden;
+    border: 8px solid #303746;
+    border-radius: 8px;
+    background: black;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: black;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+video {
+    display: none;
+}
+
+.status-line {
+    margin-top: 14px;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.muted {
+    color: #9ba3b5;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+}
+
+.stat {
+    background: #0e1118;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.stat-label {
+    color: #9ba3b5;
+    font-size: 13px;
+    margin-bottom: 5px;
+}
+
+.stat-value {
+    font-size: 19px;
+    font-weight: bold;
+}
+
+.queue-row {
+    display: grid;
+    grid-template-columns: 45px 1fr;
+    gap: 8px;
+    padding: 10px;
+    border-bottom: 1px solid #292f3c;
+    word-break: break-word;
+}
+
+.queue-row:last-child {
+    border-bottom: 0;
+}
+
+.queue-row.current {
+    background: #25324b;
+    border-radius: 7px;
+}
+
+.badge {
+    display: inline-block;
+    border-radius: 20px;
+    padding: 4px 9px;
+    background: #293041;
+    font-size: 12px;
+    text-transform: uppercase;
+}
+
+.badge.video {
+    background: #173d28;
+    color: #71ffa6;
+}
+
+.badge.clock {
+    background: #4a2424;
+    color: #ff8b8b;
+}
+
+@media (max-width: 700px) {
+    header {
+        display: block;
+    }
+
+    .address {
+        text-align: left;
+        margin-top: 12px;
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <div>
+        <h1>LEDPI Control Centre</h1>
+        <div class="subtitle">Two-panel RGB video wall</div>
+    </div>
+
+    <div class="address">
+        <strong>Web control</strong><br>
+        <span id="webAddress">Detecting address…</span><br>
+        No login required
+    </div>
+</header>
+
+<section class="panel">
+    <div class="preview-wrap">
+        <video id="video" muted playsinline></video>
+        <canvas id="screen" width="128" height="32"></canvas>
+    </div>
+
+    <div class="status-line" id="status">
+        Waiting for LEDPI…
+    </div>
+</section>
+
+<section class="panel">
+    <div class="grid">
+        <div class="stat">
+            <div class="stat-label">MODE</div>
+            <div class="stat-value" id="mode">—</div>
+        </div>
+
+        <div class="stat">
+            <div class="stat-label">QUEUE</div>
+            <div class="stat-value" id="queuePosition">—</div>
+        </div>
+
+        <div class="stat">
+            <div class="stat-label">RESOLUTION</div>
+            <div class="stat-value">128 × 32</div>
+        </div>
+
+        <div class="stat">
+            <div class="stat-label">FRAME RATE</div>
+            <div class="stat-value">30 fps</div>
+        </div>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>Playback Queue</h2>
+    <div id="queueList" class="muted">Loading…</div>
+</section>
+
+
+<section class="panel">
+    <h2>Power Controls</h2>
+
+    <div style="
+        display:flex;
+        flex-wrap:wrap;
+        gap:10px;
+    ">
+        <button
+            style="padding:12px 16px;cursor:pointer;"
+            onclick="systemAction(
+                'sleep',
+                'Put the LED display to sleep?'
+            )"
+        >
+            🌙 Sleep Display
+        </button>
+
+        <button
+            style="padding:12px 16px;cursor:pointer;"
+            onclick="systemAction(
+                'wake',
+                'Wake the LED display?'
+            )"
+        >
+            ☀ Wake Display
+        </button>
+
+        <button
+            style="padding:12px 16px;cursor:pointer;"
+            onclick="systemAction(
+                'restart',
+                'Restart the Raspberry Pi?'
+            )"
+        >
+            ↻ Restart Pi
+        </button>
+
+        <button
+            style="
+                padding:12px 16px;
+                cursor:pointer;
+                background:#762b32;
+                color:white;
+            "
+            onclick="systemAction(
+                'shutdown',
+                'Shut down the Raspberry Pi completely? It cannot restart itself without the power being cycled.'
+            )"
+        >
+            ⏻ Shut Down Pi
+        </button>
+    </div>
+
+    <p class="muted">
+        Sleep turns off playback and the LED panels, but keeps this web page available.
+    </p>
+
+    <div style="
+        margin-top:18px;
+        padding-top:16px;
+        border-top:1px solid #2b3140;
+    ">
+        <h3>Automatic Sleep Schedule</h3>
+
+        <div style="
+            display:flex;
+            flex-wrap:wrap;
+            align-items:end;
+            gap:14px;
+        ">
+            <label>
+                <span class="muted">Sleep at</span><br>
+                <input
+                    id="sleepTime"
+                    type="time"
+                    value="00:00"
+                    style="
+                        margin-top:6px;
+                        padding:9px;
+                        font-size:16px;
+                    "
+                >
+            </label>
+
+            <label>
+                <span class="muted">Wake at</span><br>
+                <input
+                    id="wakeTime"
+                    type="time"
+                    value="07:00"
+                    style="
+                        margin-top:6px;
+                        padding:9px;
+                        font-size:16px;
+                    "
+                >
+            </label>
+
+            <button
+                style="padding:11px 16px;cursor:pointer;"
+                onclick="saveSchedule()"
+            >
+                Save Schedule
+            </button>
+        </div>
+
+        <p id="scheduleStatus" class="muted">
+            Loading schedule…
+        </p>
+    </div>
+</section>
+
+</main>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+
+const statusBox = document.getElementById("status");
+const modeBox = document.getElementById("mode");
+const queuePosition = document.getElementById("queuePosition");
+const queueList = document.getElementById("queueList");
+const webAddress = document.getElementById("webAddress");
+
+ctx.imageSmoothingEnabled = false;
+
+let loadedFile = null;
+let currentMode = "clock";
+let clockSequence = 0;
+
+webAddress.textContent =
+    `${window.location.hostname}:${window.location.port || "80"}`;
+
+const stars = Array.from({length: 45}, () => ({
+    x: Math.floor(Math.random() * 128),
+    y: Math.floor(Math.random() * 32)
+}));
+
+function drawPlanet(x, y) {
+    ctx.fillStyle = "#351060";
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#873fd0";
+    ctx.beginPath();
+    ctx.arc(x - 2, y - 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#45b8ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 12, 3, -0.25, 0, Math.PI * 2);
+    ctx.stroke();
+}
+
+function drawClock() {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, 128, 32);
+
+    stars.forEach((star, index) => {
+        const pulse =
+            Math.sin(Date.now() / 350 + index) * 0.5 + 0.5;
+        const value = Math.floor(70 + pulse * 185);
+
+        ctx.fillStyle = `rgb(${value},${value},${value})`;
+        ctx.fillRect(star.x, star.y, 1, 1);
+    });
+
+    if (clockSequence % 2 === 0) {
+        drawPlanet(13, 16);
+    } else {
+        drawPlanet(115, 16);
+    }
+
+    const now = new Date();
+    const time = now.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+    });
+
+    ctx.font = "bold 15px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ff1010";
+    ctx.fillText(time, 64, 16);
+}
+
+function draw() {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, 128, 32);
+
+    if (currentMode === "video" && video.readyState >= 2) {
+        ctx.drawImage(video, 0, 0, 128, 32);
+    } else {
+        drawClock();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+function renderQueue(data) {
+    if (!data.queue || data.queue.length === 0) {
+        queueList.innerHTML =
+            '<div class="muted">No converted videos found.</div>';
+        return;
+    }
+
+    queueList.innerHTML = data.queue.map((item, index) => {
+        const active =
+            data.mode === "video" &&
+            index + 1 === data.position;
+
+        return `
+            <div class="queue-row ${active ? "current" : ""}">
+                <div>${index + 1}</div>
+                <div>
+                    ${active ? "▶ " : ""}
+                    ${item}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+async function updateStatus() {
+    try {
+        const response = await fetch(
+            `/status/current.json?t=${Date.now()}`
+        );
+
+        const data = await response.json();
+
+        modeBox.innerHTML =
+            `<span class="badge ${data.mode}">
+                ${data.mode || "unknown"}
+             </span>`;
+
+        queuePosition.textContent =
+            data.queue_length
+                ? `${data.position || 0} / ${data.queue_length}`
+                : "0 / 0";
+
+        renderQueue(data);
+
+        if (data.mode === "video" && data.current_url) {
+            currentMode = "video";
+
+            statusBox.textContent =
+                `Now playing: ${data.current}`;
+
+            if (loadedFile !== data.current_url) {
+                loadedFile = data.current_url;
+                video.src =
+                    `${data.current_url}?t=${Date.now()}`;
+
+                video.load();
+                video.play().catch(() => {});
+            }
+        } else {
+            if (currentMode !== "clock") {
+                clockSequence++;
+            }
+
+            currentMode = "clock";
+            video.pause();
+
+            if (data.seconds_remaining) {
+                statusBox.textContent =
+                    `Cosmic clock — ${data.seconds_remaining} seconds`;
+            } else {
+                statusBox.textContent = "Cosmic clock";
+            }
+        }
+    } catch (error) {
+        statusBox.textContent =
+            "Unable to contact LEDPI queue service";
+    }
+}
+
+draw();
+updateStatus();
+loadSchedule();
+setInterval(updateStatus, 500);
+
+async function loadSchedule() {
+    try {
+        const response = await fetch(
+            "/api/schedule?t=" + Date.now()
+        );
+
+        const data = await response.json();
+
+        document.getElementById("sleepTime").value =
+            data.sleep || "00:00";
+
+        document.getElementById("wakeTime").value =
+            data.wake || "07:00";
+
+        document.getElementById("scheduleStatus").textContent =
+            `Sleep ${data.sleep} · Wake ${data.wake} · ` +
+            `Next sleep: ${data.next_sleep} · ` +
+            `Next wake: ${data.next_wake}`;
+    } catch (error) {
+        document.getElementById("scheduleStatus").textContent =
+            "Unable to load sleep schedule";
+    }
+}
+
+
+async function saveSchedule() {
+    const sleep = document.getElementById("sleepTime").value;
+    const wake = document.getElementById("wakeTime").value;
+
+    const response = await fetch("/api/schedule", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({sleep, wake})
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        alert(result.error || "Unable to save schedule");
+        return;
+    }
+
+    document.getElementById("scheduleStatus").textContent =
+        `Schedule saved: sleep ${sleep}, wake ${wake}`;
+
+    setTimeout(loadSchedule, 1000);
+}
+
+
+async function systemAction(action, question) {
+    if (action === "shutdown" && !confirm(question)) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/system", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({action})
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "Action failed");
+            return;
+        }
+
+        const status = document.getElementById("status");
+
+        if (status) {
+            if (action === "sleep") {
+                status.textContent = "LED display sleeping";
+            } else if (action === "wake") {
+                status.textContent = "LED display waking";
+            } else if (action === "restart") {
+                status.textContent = "Raspberry Pi restarting";
+            } else if (action === "shutdown") {
+                status.textContent = "Raspberry Pi shutting down";
+            }
+        }
+    } catch (error) {
+        alert("Unable to contact LEDPI");
+    }
+}
+
+</script>
+</body>
+</html>

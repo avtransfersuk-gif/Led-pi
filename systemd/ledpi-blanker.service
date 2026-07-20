@@ -1,0 +1,15 @@
+[Unit]
+Description=LEDPI Black Screen Keeper
+After=network.target
+Conflicts=ledpi-display.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/howard/ledpi
+ExecStart=/home/howard/ledpi-venv/bin/python /home/howard/ledpi/ledpi_blanker.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

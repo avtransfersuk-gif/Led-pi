@@ -1,0 +1,10 @@
+[Unit]
+Description=Wake LEDPI every morning
+
+[Timer]
+OnCalendar=*-*-* 07:05:00
+Persistent=true
+Unit=ledpi-wake.service
+
+[Install]
+WantedBy=timers.target

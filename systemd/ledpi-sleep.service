@@ -1,0 +1,6 @@
+[Unit]
+Description=Put LEDPI display to sleep
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ledpi-sleep

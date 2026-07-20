@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEDPI Scrolling Text</title>
+<style>
+    body {
+        margin: 0;
+        background: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        text-align: center;
+    }
+
+    h1 {
+        margin: 20px 0 10px;
+    }
+
+    .controls {
+        margin: 15px auto;
+        max-width: 900px;
+    }
+
+    input, select, button {
+        font-size: 18px;
+        padding: 10px;
+        margin: 5px;
+    }
+
+    #message {
+        width: min(80vw, 600px);
+    }
+
+    canvas {
+        width: min(96vw, 1280px);
+        height: auto;
+        margin-top: 15px;
+        background: black;
+        border: 8px solid #333;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+    }
+</style>
+</head>
+<body>
+
+<h1>LEDPI Scrolling Text Test</h1>
+
+<div class="controls">
+    <input id="message" value="RADIO 99 - THE BEST MUSIC IN STEREO">
+    
+    <select id="colour">
+        <option value="#ffffff">White</option>
+        <option value="#ff0000">Red</option>
+        <option value="#00ff00">Green</option>
+        <option value="#00ffff">Cyan</option>
+        <option value="#ffff00">Yellow</option>
+        <option value="#ff00ff">Magenta</option>
+        <option value="#ff8000">Orange</option>
+    </select>
+
+    <select id="speed">
+        <option value="0.5">Slow</option>
+        <option value="1" selected>Normal</option>
+        <option value="2">Fast</option>
+        <option value="3">Very fast</option>
+    </select>
+
+    <button onclick="restartScroll()">Update</button>
+</div>
+
+<canvas id="matrix" width="128" height="32"></canvas>
+
+<script>
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+ctx.imageSmoothingEnabled = false;
+
+let x = 128;
+
+function restartScroll() {
+    x = 128;
+}
+
+function drawLedGrid() {
+    ctx.strokeStyle = "rgba(40,40,40,0.45)";
+    ctx.lineWidth = 0.15;
+
+    for (let gx = 0; gx <= 128; gx++) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, 32);
+        ctx.stroke();
+    }
+
+    for (let gy = 0; gy <= 32; gy++) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(128, gy);
+        ctx.stroke();
+    }
+}
+
+function draw() {
+    const text = document.getElementById("message").value.toUpperCase();
+    const colour = document.getElementById("colour").value;
+    const speed = parseFloat(document.getElementById("speed").value);
+
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, 128, 32);
+
+    ctx.font = "bold 16px monospace";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = colour;
+    ctx.fillText(text, x, 16);
+
+    drawLedGrid();
+
+    const width = ctx.measureText(text).width;
+
+    x -= speed;
+
+    if (x < -width) {
+        x = 128;
+    }
+
+    requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>

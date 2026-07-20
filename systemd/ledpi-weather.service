@@ -1,0 +1,9 @@
+[Unit]
+Description=LEDPI Weather Update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=howard
+ExecStart=/usr/bin/python3 /home/howard/ledpi/weather_fetch.py

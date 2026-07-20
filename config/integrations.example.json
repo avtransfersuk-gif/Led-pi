@@ -1,0 +1,23 @@
+{
+  "avtv": {
+    "enabled": false,
+    "status_url": "http://AVTV-IP:8765/api/status"
+  },
+  "radios": [
+    {
+      "name": "RADIO 1",
+      "enabled": false,
+      "host": "RADIO-IP",
+      "port": 6600
+    }
+  ],
+  "trains": {
+    "enabled": false,
+    "station_code": "ELS",
+    "api_key": "YOUR-API-KEY"
+  },
+  "weather": {
+    "enabled": true,
+    "location": "Borehamwood"
+  }
+}

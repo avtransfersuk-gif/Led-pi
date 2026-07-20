@@ -1,0 +1,15 @@
+[Unit]
+Description=LEDPI Control Centre Web Server
+After=network.target
+
+[Service]
+Type=simple
+User=howard
+WorkingDirectory=/home/howard/ledpi
+ExecStart=/usr/bin/python3 /home/howard/ledpi/ledpi_web.py
+Restart=always
+RestartSec=3
+UMask=0002
+
+[Install]
+WantedBy=multi-user.target

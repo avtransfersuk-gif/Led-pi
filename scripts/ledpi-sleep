@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+
+systemctl stop ledpi-display.service
+systemctl stop ledpi-queue.service
+
+# Ensure the normal player has fully released the GPIO.
+pkill -f ledpi_display.py 2>/dev/null || true
+sleep 2
+
+# Keep the panels actively driven with a pure black frame.
+systemctl start ledpi-blanker.service
