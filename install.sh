@@ -44,6 +44,8 @@ HARDWARE_MAPPING="${HARDWARE_MAPPING:-adafruit-hat}"
 GPIO_SLOWDOWN="${GPIO_SLOWDOWN:-8}"
 DEFAULT_BRIGHTNESS="${DEFAULT_BRIGHTNESS:-50}"
 WEB_PORT="${WEB_PORT:-8080}"
+SLEEP_TIME="${SLEEP_TIME:-23:00}"
+WAKE_TIME="${WAKE_TIME:-07:05}"
 NEW_HOSTNAME="${HOSTNAME:-ledpi}"
 
 echo "Installation target:"
@@ -115,15 +117,28 @@ install -d -o "$TARGET_USER" -g "$TARGET_GROUP" -m 0775 \
     "$TARGET_DIR/failed" \
     "$TARGET_DIR/media" \
     "$TARGET_DIR/images" \
-    "$TARGET_DIR/status"
+    "$TARGET_DIR/status" \
+    "$TARGET_DIR/config"
 
 echo
 echo "Installing LEDPI programs..."
 
 rsync -a \
-    --exclude='*.backup-*' \
     --exclude='__pycache__' \
-    "$INSTALLER_DIR/files/" "$TARGET_DIR/"
+    "$INSTALLER_DIR/src/" "$TARGET_DIR/"
+
+rsync -a \
+    "$INSTALLER_DIR/web/" "$TARGET_DIR/"
+
+if [ -f "$INSTALLER_DIR/config/integrations.example.json" ]; then
+    cp "$INSTALLER_DIR/config/integrations.example.json" \
+       "$TARGET_DIR/config/integrations.example.json"
+
+    if [ ! -f "$TARGET_DIR/config/integrations.json" ]; then
+        cp "$INSTALLER_DIR/config/integrations.example.json" \
+           "$TARGET_DIR/config/integrations.json"
+    fi
+fi
 
 chown -R "$TARGET_USER:$TARGET_GROUP" "$TARGET_DIR"
 
@@ -134,6 +149,8 @@ chmod 0775 \
     "$TARGET_DIR/ledpi_display.py" \
     "$TARGET_DIR/ledpi_queue.py" \
     "$TARGET_DIR/ledpi_web.py" \
+    "$TARGET_DIR/ledpi_blanker.py" \
+    "$TARGET_DIR/train_board.py" \
     "$TARGET_DIR/weather_fetch.py"
 
 echo
@@ -176,6 +193,52 @@ for pattern, replacement in replacements.items():
         print(f"WARNING: Could not find setting: {pattern}")
 
 path.write_text(text)
+PYTHON
+
+python3 - "$TARGET_DIR/ledpi_blanker.py" \
+    "$PANEL_ROWS" \
+    "$PANEL_COLS" \
+    "$CHAIN_LENGTH" \
+    "$PARALLEL" \
+    "$HARDWARE_MAPPING" \
+    "$GPIO_SLOWDOWN" <<'PYTHON'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+rows, cols, chain, parallel = sys.argv[2:6]
+mapping, slowdown = sys.argv[6:8]
+
+text = path.read_text(encoding="utf-8")
+
+replacements = {
+    r'options\.rows\s*=\s*\d+':
+        f'options.rows = {rows}',
+
+    r'options\.cols\s*=\s*\d+':
+        f'options.cols = {cols}',
+
+    r'options\.chain_length\s*=\s*\d+':
+        f'options.chain_length = {chain}',
+
+    r'options\.parallel\s*=\s*\d+':
+        f'options.parallel = {parallel}',
+
+    r'options\.hardware_mapping\s*=\s*["\'][^"\']+["\']':
+        f'options.hardware_mapping = "{mapping}"',
+
+    r'options\.gpio_slowdown\s*=\s*\d+':
+        f'options.gpio_slowdown = {slowdown}',
+}
+
+for pattern, replacement in replacements.items():
+    text, count = re.subn(pattern, replacement, text)
+
+    if count == 0:
+        print(f"WARNING: Blanker setting not found: {pattern}")
+
+path.write_text(text, encoding="utf-8")
 PYTHON
 
 python3 - "$TARGET_DIR/ledpi_web.py" "$WEB_PORT" <<'PYTHON'
@@ -247,6 +310,7 @@ cat > /etc/systemd/system/ledpi-display.service <<EOF
 Description=LEDPI Physical RGB Matrix Display
 After=ledpi-queue.service
 Requires=ledpi-queue.service
+Conflicts=ledpi-blanker.service
 
 [Service]
 Type=simple
@@ -256,6 +320,24 @@ ExecStart=$VENV_DIR/bin/python $TARGET_DIR/ledpi_display.py
 Restart=always
 RestartSec=3
 UMask=0002
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/ledpi-blanker.service <<EOF
+[Unit]
+Description=LEDPI Black Screen Keeper
+After=network.target
+Conflicts=ledpi-display.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=$TARGET_DIR
+ExecStart=$VENV_DIR/bin/python $TARGET_DIR/ledpi_blanker.py
+Restart=always
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target
@@ -327,8 +409,56 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+
+install -m 0755 "$INSTALLER_DIR/scripts/ledpi-sleep" /usr/local/bin/ledpi-sleep
+install -m 0755 "$INSTALLER_DIR/scripts/ledpi-wake" /usr/local/bin/ledpi-wake
+
+cat > /etc/systemd/system/ledpi-sleep.service <<EOF
+[Unit]
+Description=Put LEDPI display to sleep
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ledpi-sleep
+EOF
+
+cat > /etc/systemd/system/ledpi-sleep.timer <<EOF
+[Unit]
+Description=Sleep LEDPI every night
+
+[Timer]
+OnCalendar=*-*-* ${SLEEP_TIME}:00
+Persistent=true
+Unit=ledpi-sleep.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+cat > /etc/systemd/system/ledpi-wake.service <<EOF
+[Unit]
+Description=Wake LEDPI display
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ledpi-wake
+EOF
+
+cat > /etc/systemd/system/ledpi-wake.timer <<EOF
+[Unit]
+Description=Wake LEDPI every morning
+
+[Timer]
+OnCalendar=*-*-* ${WAKE_TIME}:00
+Persistent=true
+Unit=ledpi-wake.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
 chmod 0644 /etc/systemd/system/ledpi-*.service
-chmod 0644 /etc/systemd/system/ledpi-weather.timer
+chmod 0644     /etc/systemd/system/ledpi-weather.timer     /etc/systemd/system/ledpi-sleep.timer     /etc/systemd/system/ledpi-wake.timer
 
 echo
 echo "Configuring writable Samba share..."
@@ -485,7 +615,9 @@ systemctl enable \
     ledpi-display.service \
     ledpi-queue.service \
     ledpi-web.service \
-    ledpi-weather.timer
+    ledpi-weather.timer \
+    ledpi-sleep.timer \
+    ledpi-wake.timer
 
 systemctl restart ledpi-queue.service
 systemctl restart ledpi-web.service
